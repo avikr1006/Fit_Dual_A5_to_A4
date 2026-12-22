@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A4 Landscape Dual-A5 Print &amp; Cut Studio</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- jsPDF for exact A4 Landscape PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Exact A4 Landscape aspect ratio (297mm x 210mm) */
+    .a4-sheet-wrapper {
+      aspect-ratio: 297 / 210;
+      width: 100%;
+      max-width: 980px;
+      position: relative;
+      background: #ffffff;
+      box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Custom subtle range slider */
+    input[type="range"] {
+      accent-color: #2563eb;
+    }
+
+    /* Print-only container hidden on screen */
+    #printOnlyContainer {
+      display: none;
+    }
+
+    /* Exact A4 Landscape Print Rules */
+    @page {
+      size: 297mm 210mm;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 297mm !important;
+        height: 210mm !important;
+        background: #ffffff !important;
+        overflow: hidden !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      #appShell {
+        display: none !important;
+      }
+
+      #printOnlyContainer {
+        display: block !important;
+        position: fixed !important;
+        inset: 0 !important;
+        width: 297mm !important;
+        height: 210mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      #printOnlyImg {
+        width: 297mm !important;
+        height: 210mm !important;
+        display: block !important;
+        object-fit: fill !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Print-only high-res image container -->
+  <div id="printOnlyContainer">
+    <img id="printOnlyImg" alt="A4 Landscape Dual A5 Print Output" />
+  </div>
+
+  <!-- Main Interactive App Shell -->
+  <div id="appShell" class="flex flex-col min-h-screen">
+
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="scissors" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">A4 Dual-A5 Print &amp; Cut Studio</h1>
+          <p class="text-xs text-slate-500">Exact 297 &times; 210 mm Landscape &bull; Two 148.5 &times; 210 mm A5 Slots</p>
+        </div>
+      </div>
+
+      <!-- Export Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnPrint" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>Print</span>
+        </button>
+        <button id="btnDownloadPng" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition">
+          <i data-lucide="image-down" class="w-4 h-4"></i>
+          <span id="pngBtnLabel">PNG (Native)</span>
+        </button>
+        <button id="btnDownloadPdf" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 shadow-sm active:scale-[0.98] transition">
+          <i data-lucide="file-down" class="w-4 h-4"></i>
+          <span>Download A4 PDF</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Workspace -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+      <!-- Left Control Sidebar -->
+      <aside class="w-full lg:w-80 xl:w-96 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 sm:p-5 overflow-y-auto space-y-5 shrink-0">
+
+        <!-- 1. Slot Selector & Upload Section -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">1. A5 Slots &amp; Images</h2>
+            <span id="activeSlotBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">Active: Left A5</span>
+          </div>
+
+          <!-- Hidden File Inputs -->
+          <input type="file" id="fileInputLeft" accept="image/*" class="hidden" />
+          <input type="file" id="fileInputRight" accept="image/*" class="hidden" />
+
+          <!-- Left / Right Slot Switcher & Upload Cards -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div id="cardLeft" class="p-2.5 rounded-xl border-2 border-blue-500 bg-blue-50/40 cursor-pointer transition">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-bold text-slate-800">Left A5</span>
+                <span class="text-[10px] text-slate-500">148.5mm</span>
+              </div>
+              <p id="leftFileName" class="text-[11px] text-slate-500 truncate mb-0.5">No image</p>
+              <p id="leftImgMeta" class="text-[10px] font-mono text-slate-400 truncate mb-2">&mdash;</p>
+              <button id="btnUploadLeft" type="button" class="w-full py-1.5 px-2 text-xs font-medium rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 flex items-center justify-center gap-1">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>Choose</span>
+              </button>
+            </div>
+
+            <div id="cardRight" class="p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50/50 cursor-pointer transition hover:border-slate-300">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-bold text-slate-800">Right A5</span>
+                <span class="text-[10px] text-slate-500">148.5mm</span>
+              </div>
+              <p id="rightFileName" class="text-[11px] text-slate-500 truncate mb-0.5">No image</p>
+              <p id="rightImgMeta" class="text-[10px] font-mono text-slate-400 truncate mb-2">&mdash;</p>
+              <button id="btnUploadRight" type="button" class="w-full py-1.5 px-2 text-xs font-medium rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 flex items-center justify-center gap-1">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>Choose</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="grid grid-cols-3 gap-1.5">
+            <button id="btnSwap" type="button" title="Swap Left and Right" class="py-1.5 px-2 text-[11px] font-medium rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center justify-center gap-1 transition">
+              <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+              <span>Swap</span>
+            </button>
+            <button id="btnDuplicate" type="button" title="Copy Left image to Right" class="py-1.5 px-2 text-[11px] font-medium rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center justify-center gap-1 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>L &rarr; R</span>
+            </button>
+            <button id="btnRemove" type="button" title="Remove active image" class="py-1.5 px-2 text-[11px] font-medium rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 flex items-center justify-center gap-1 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Remove</span>
+            </button>
+          </div>
+        </section>
+
+        <hr class="border-slate-200" />
+
+        <!-- 2. Active Slot Positioning & Transform -->
+        <section class="space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">2. Position &amp; Scale</h2>
+            <button id="btnRotate" type="button" class="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 px-2 py-1 rounded-md hover:bg-blue-50 transition">
+              <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+              <span>Rotate 90&deg;</span>
+            </button>
+          </div>
+
+          <!-- Fit Mode Toggle -->
+          <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-lg">
+            <button id="btnFitCover" type="button" class="py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition">
+              Fill (Cover)
+            </button>
+            <button id="btnFitContain" type="button" class="py-1.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition">
+              Fit (Contain)
+            </button>
+          </div>
+
+          <!-- Scale Slider -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <label for="scaleSlider" class="font-medium text-slate-700">Zoom / Scale</label>
+              <span id="scaleValue" class="font-mono font-semibold text-blue-600">100%</span>
+            </div>
+            <input id="scaleSlider" type="range" min="50" max="200" step="1" value="100" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer" />
+          </div>
+
+          <!-- Directional Arrow Pad + Numeric Offsets -->
+          <div class="grid grid-cols-2 gap-3 items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <!-- Arrow Pad -->
+            <div class="grid grid-cols-3 gap-1 w-28 mx-auto">
+              <div></div>
+              <button id="padUp" type="button" aria-label="Move Up" class="h-8 rounded-lg bg-white border border-slate-300 hover:bg-blue-50 hover:border-blue-400 flex items-center justify-center active:scale-95 transition">
+                <i data-lucide="chevron-up" class="w-4 h-4"></i>
+              </button>
+              <div></div>
+              <button id="padLeft" type="button" aria-label="Move Left" class="h-8 rounded-lg bg-white border border-slate-300 hover:bg-blue-50 hover:border-blue-400 flex items-center justify-center active:scale-95 transition">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <button id="padCenter" type="button" title="Reset Position & Scale" class="h-8 rounded-lg bg-blue-600 text-white hover:bg-blue-700 flex items-center justify-center active:scale-95 transition">
+                <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+              </button>
+              <button id="padRight" type="button" aria-label="Move Right" class="h-8 rounded-lg bg-white border border-slate-300 hover:bg-blue-50 hover:border-blue-400 flex items-center justify-center active:scale-95 transition">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+              <div></div>
+              <button id="padDown" type="button" aria-label="Move Down" class="h-8 rounded-lg bg-white border border-slate-300 hover:bg-blue-50 hover:border-blue-400 flex items-center justify-center active:scale-95 transition">
+                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+              </button>
+              <div></div>
+            </div>
+
+            <!-- Numeric X / Y (mm) & Step Size -->
+            <div class="space-y-2">
+              <div class="flex items-center gap-1.5">
+                <label for="inputX" class="text-xs font-semibold text-slate-600 w-9">X mm</label>
+                <input id="inputX" type="number" step="0.5" value="0" class="w-full px-2 py-1 text-xs font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div class="flex items-center gap-1.5">
+                <label for="inputY" class="text-xs font-semibold text-slate-600 w-9">Y mm</label>
+                <input id="inputY" type="number" step="0.5" value="0" class="w-full px-2 py-1 text-xs font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div class="flex items-center gap-1.5">
+                <label for="stepSelect" class="text-xs font-semibold text-slate-600 w-9">Step</label>
+                <select id="stepSelect" class="w-full px-1.5 py-1 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="0.2">0.2 mm</option>
+                  <option value="0.5" selected>0.5 mm</option>
+                  <option value="1">1.0 mm</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Image Enhancement (Active Slot): Sharpen & Crisp Line-Art -->
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700">Enhance (Active Slot)</span>
+              <span class="text-[10px] font-medium text-slate-400">Live + Export</span>
+            </div>
+
+            <!-- Sharpen Slider -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sharpenSlider" class="font-medium text-slate-600">Sharpen Edges</label>
+                <span id="sharpenValue" class="font-mono font-semibold text-blue-600">0%</span>
+              </div>
+              <input id="sharpenSlider" type="range" min="0" max="100" step="5" value="0" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer" />
+            </div>
+
+            <!-- Crisp Line-Art / B&W Toggle -->
+            <div class="flex items-center justify-between pt-0.5">
+              <div>
+                <p class="text-xs font-medium text-slate-700">Crisp Line-Art (B&amp;W)</p>
+                <p class="text-[10px] text-slate-500">Pure white bg &amp; bold black lines for coloring pages</p>
+              </div>
+              <label class="inline-flex items-center cursor-pointer shrink-0">
+                <input id="toggleCrispLineArt" type="checkbox" class="sr-only peer" />
+                <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-slate-900"></div>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <hr class="border-slate-200" />
+
+        <!-- 3. Center Cutting Line Controls -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">3. Center Cutting Line</h2>
+            <label class="inline-flex items-center cursor-pointer">
+              <input id="toggleCutLine" type="checkbox" checked class="sr-only peer" />
+              <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-blue-600"></div>
+            </label>
+          </div>
+
+          <div id="cutLineOptions" class="space-y-2.5">
+            <!-- Thickness -->
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-slate-600">Thickness</span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-thickness="0.2" class="cut-thick-btn px-2.5 py-1 text-xs rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100">0.2mm</button>
+                <button type="button" data-thickness="0.3" class="cut-thick-btn px-2.5 py-1 text-xs rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100">0.3mm</button>
+                <button type="button" data-thickness="0.5" class="cut-thick-btn px-2.5 py-1 text-xs rounded-md border border-blue-500 bg-blue-50 text-blue-700 font-semibold">0.5mm</button>
+              </div>
+            </div>
+
+            <!-- Style: Solid / Dashed / 3 Marks -->
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-slate-600">Style</span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-style="solid" class="cut-style-btn px-2.5 py-1 text-xs rounded-md border border-blue-500 bg-blue-50 text-blue-700 font-semibold">Solid</button>
+                <button type="button" data-style="dashed" class="cut-style-btn px-2.5 py-1 text-xs rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100">Dashed</button>
+                <button type="button" data-style="marks" class="cut-style-btn px-2.5 py-1 text-xs rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100">3 Marks</button>
+              </div>
+            </div>
+
+            <!-- 3 Marks Length (Visible only when 3 Marks is selected) -->
+            <div id="markLengthRow" class="hidden items-center justify-between gap-2">
+              <span class="text-xs font-medium text-slate-600">Mark Length</span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-marklen="5" class="cut-marklen-btn px-2.5 py-1 text-xs rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100">5mm</button>
+                <button type="button" data-marklen="8" class="cut-marklen-btn px-2.5 py-1 text-xs rounded-md border border-blue-500 bg-blue-50 text-blue-700 font-semibold">8mm</button>
+                <button type="button" data-marklen="12" class="cut-marklen-btn px-2.5 py-1 text-xs rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100">12mm</button>
+              </div>
+            </div>
+
+            <!-- Color -->
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-slate-600">Color</span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-color="#cbd5e1" class="cut-color-btn px-2 py-1 text-[11px] rounded-md border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100">Light</button>
+                <button type="button" data-color="#475569" class="cut-color-btn px-2 py-1 text-[11px] rounded-md border border-blue-500 bg-blue-50 text-blue-700 font-semibold">Gray</button>
+                <button type="button" data-color="#000000" class="cut-color-btn px-2 py-1 text-[11px] rounded-md border border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100">Black</button>
+                <button type="button" data-color="#06b6d4" class="cut-color-btn px-2 py-1 text-[11px] rounded-md border border-slate-200 bg-slate-50 text-cyan-600 hover:bg-slate-100">Cyan</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <hr class="border-slate-200" />
+
+        <!-- 4. Export Resolution (DPI) Controls -->
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">4. Export Quality (DPI)</h2>
+            <button id="btnSuggestedDpi" type="button" title="Apply recommended DPI" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+              Best: Native DPI
+            </button>
+          </div>
+
+          <!-- Detected Source DPI Info -->
+          <div id="detectedDpiInfo" class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 space-y-1">
+            <div class="flex items-center justify-between text-[10px] text-slate-400 border-b border-slate-200 pb-1">
+              <span>Original Resolution &rarr; A5 DPI</span>
+              <span class="font-mono">5.85&Prime; &times; 8.27&Prime;</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-slate-500">Left A5:</span>
+              <span id="dpiDetailLeft" class="font-mono text-[10.5px] font-semibold text-slate-700 truncate">No image</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-slate-500">Right A5:</span>
+              <span id="dpiDetailRight" class="font-mono text-[10.5px] font-semibold text-slate-700 truncate">No image</span>
+            </div>
+          </div>
+
+          <!-- DPI Tier Buttons -->
+          <div class="grid grid-cols-5 gap-1">
+            <button type="button" data-dpi="native" class="dpi-btn py-1.5 px-1 text-[11px] rounded-lg border border-blue-500 bg-blue-50 text-blue-700 font-semibold transition">Native &#9733;</button>
+            <button type="button" data-dpi="300" class="dpi-btn py-1.5 px-1 text-[11px] rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition">300</button>
+            <button type="button" data-dpi="600" class="dpi-btn py-1.5 px-1 text-[11px] rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition">600</button>
+            <button type="button" data-dpi="900" class="dpi-btn py-1.5 px-1 text-[11px] rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition">900</button>
+            <button type="button" data-dpi="1200" class="dpi-btn py-1.5 px-1 text-[11px] rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition">1200</button>
+          </div>
+
+          <p id="nativeInfoNote" class="text-[10.5px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+            <strong>Native PDF:</strong> Keeps each A5 at its own original DPI + razor-sharp <strong>Vector Cut Line</strong>.
+          </p>
+
+          <p id="upscaleNote" class="hidden text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5"></p>
+
+          <p id="highDpiNote" class="hidden text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+            Ultra-high DPI creates very large files and may take a few seconds to render (especially on mobile).
+          </p>
+        </section>
+
+        <hr class="border-slate-200" />
+
+        <!-- Printer Margin Guide (Screen-Only) -->
+        <section class="space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xs font-semibold text-slate-700">3mm Printer Margin Guide</h2>
+              <p class="text-[11px] text-slate-500">Screen-only safe zone (excluded from PDF/Print)</p>
+            </div>
+            <label class="inline-flex items-center cursor-pointer">
+              <input id="toggleMarginGuide" type="checkbox" class="sr-only peer" />
+              <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-orange-500"></div>
+            </label>
+          </div>
+        </section>
+
+      </aside>
+
+      <!-- Right Studio Canvas Workspace -->
+      <section class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 overflow-auto relative">
+
+        <!-- Keyboard Shortcut Hint Badge -->
+        <div class="mb-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-xs text-slate-600">
+          <i data-lucide="keyboard" class="w-3.5 h-3.5 text-blue-600 shrink-0"></i>
+          <span><strong>Tip:</strong> Select Left/Right A5 and use <strong>Arrow Keys</strong> to nudge; <strong>Shift + Arrow</strong> for 2mm steps, or drag directly.</span>
+        </div>
+
+        <!-- Exact 297:210 A4 Landscape Sheet -->
+        <div id="a4SheetWrapper" class="a4-sheet-wrapper rounded-sm overflow-hidden select-none">
+          <!-- High-DPI Preview Canvas -->
+          <canvas id="previewCanvas" class="w-full h-full block"></canvas>
+
+          <!-- Interactive Left & Right A5 Overlays (Screen-Only) -->
+          <div class="absolute inset-0 grid grid-cols-2">
+            <!-- Left A5 Interactive Zone -->
+            <div id="zoneLeft" class="relative h-full cursor-grab active:cursor-grabbing transition-colors">
+              <!-- Active Selection Ring -->
+              <div id="ringLeft" class="pointer-events-none absolute inset-0 border-2 border-blue-500 bg-blue-500/[0.02]"></div>
+              <!-- Empty State Prompt -->
+              <div id="emptyLeft" class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center pointer-events-none">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 mb-2">
+                  <i data-lucide="image-plus" class="w-6 h-6"></i>
+                </div>
+                <p class="text-xs sm:text-sm font-semibold text-slate-600">Left A5 (148.5 &times; 210 mm)</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Click or drop image here</p>
+              </div>
+            </div>
+
+            <!-- Right A5 Interactive Zone -->
+            <div id="zoneRight" class="relative h-full cursor-grab active:cursor-grabbing transition-colors">
+              <!-- Active Selection Ring -->
+              <div id="ringRight" class="pointer-events-none absolute inset-0 border-2 border-transparent"></div>
+              <!-- Empty State Prompt -->
+              <div id="emptyRight" class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center pointer-events-none">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 mb-2">
+                  <i data-lucide="image-plus" class="w-6 h-6"></i>
+                </div>
+                <p class="text-xs sm:text-sm font-semibold text-slate-600">Right A5 (148.5 &times; 210 mm)</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Click or drop image here</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Optional 3mm Printer Margin Guide Overlay (Screen-Only) -->
+          <!-- 3mm / 297mm = 1.0101% horizontal, 3mm / 210mm = 1.4286% vertical -->
+          <div id="marginGuideOverlay" class="hidden pointer-events-none absolute border-2 border-dashed border-red-500/80" style="left: 1.01%; right: 1.01%; top: 1.43%; bottom: 1.43%;">
+            <span class="absolute top-1 left-1.5 text-[10px] font-semibold text-red-600 bg-white/90 px-1.5 py-0.5 rounded">3mm Printer Safe Zone</span>
+          </div>
+        </div>
+
+        <!-- Dimensions Footer Label -->
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[11px] text-slate-500 font-mono">
+          <span>A4 Landscape: 297.0 &times; 210.0 mm</span>
+          <span>&bull;</span>
+          <span>Cut Line: 148.5 mm</span>
+          <span>&bull;</span>
+          <span id="exportMetaLabel">PDF: Native (Vector Cut)</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg opacity-0 pointer-events-none translate-y-2 transition-all duration-200 flex items-center gap-3"></div>
+
+  <script>
+    (function () {
+      // Exact Physical Constants (mm & inches)
+      const A4_WIDTH_MM = 297;
+      const A4_HEIGHT_MM = 210;
+      const A5_WIDTH_MM = 148.5;
+      const MM_PER_INCH = 25.4;
+
+      // Compute exact pixel dimensions for any DPI
+      function getExportDimensions(dpi) {
+        return {
+          widthPx: Math.round((A4_WIDTH_MM / MM_PER_INCH) * dpi),
+          heightPx: Math.round((A4_HEIGHT_MM / MM_PER_INCH) * dpi)
+        };
+      }
+
+      // Application State
+      const state = {
+        activeSlot: 'left', // 'left' | 'right'
+        stepMm: 0.5,
+        showMarginGuide: false,
+        exportDpi: 'native', // 'native' | 300 | 600 | 900 | 1200
+        userLockedDpi: false,
+        cutLine: {
+          enabled: true,
+          thicknessMm: 0.5,
+          style: 'solid', // 'solid' | 'dashed' | 'marks'
+          markLengthMm: 8,
+          color: '#475569'
+        },
+        slots: {
+          left: createEmptySlot(),
+          right: createEmptySlot()
+        }
+      };
+
+      function createEmptySlot() {
+        return {
+          img: null,
+          fileName: '',
+          fitMode: 'cover', // 'cover' | 'contain'
+          scale: 100, // percentage
+          xMm: 0,
+          yMm: 0,
+          rotation: 0, // 0, 90, 180, 270
+          sharpen: 0, // 0 to 100
+          crispLineArt: false,
+          processedCanvas: null,
+          processedKey: ''
+        };
+      }
+
+      // DOM Elements
+      const previewCanvas = document.getElementById('previewCanvas');
+      const a4SheetWrapper = document.getElementById('a4SheetWrapper');
+      const printOnlyImg = document.getElementById('printOnlyImg');
+
+      const fileInputLeft = document.getElementById('fileInputLeft');
+      const fileInputRight = document.getElementById('fileInputRight');
+      const cardLeft = document.getElementById('cardLeft');
+      const cardRight = document.getElementById('cardRight');
+      const leftFileName = document.getElementById('leftFileName');
+      const rightFileName = document.getElementById('rightFileName');
+      const leftImgMeta = document.getElementById('leftImgMeta');
+      const rightImgMeta = document.getElementById('rightImgMeta');
+      const btnUploadLeft = document.getElementById('btnUploadLeft');
+      const btnUploadRight = document.getElementById('btnUploadRight');
+      const activeSlotBadge = document.getElementById('activeSlotBadge');
+
+      const zoneLeft = document.getElementById('zoneLeft');
+      const zoneRight = document.getElementById('zoneRight');
+      const ringLeft = document.getElementById('ringLeft');
+      const ringRight = document.getElementById('ringRight');
+      const emptyLeft = document.getElementById('emptyLeft');
+      const emptyRight = document.getElementById('emptyRight');
+
+      const btnSwap = document.getElementById('btnSwap');
+      const btnDuplicate = document.getElementById('btnDuplicate');
+      const btnRemove = document.getElementById('btnRemove');
+      const btnRotate = document.getElementById('btnRotate');
+      const btnFitCover = document.getElementById('btnFitCover');
+      const btnFitContain = document.getElementById('btnFitContain');
+      const scaleSlider = document.getElementById('scaleSlider');
+      const scaleValue = document.getElementById('scaleValue');
+
+      const padUp = document.getElementById('padUp');
+      const padDown = document.getElementById('padDown');
+      const padLeft = document.getElementById('padLeft');
+      const padRight = document.getElementById('padRight');
+      const padCenter = document.getElementById('padCenter');
+      const inputX = document.getElementById('inputX');
+      const inputY = document.getElementById('inputY');
+      const stepSelect = document.getElementById('stepSelect');
+      const sharpenSlider = document.getElementById('sharpenSlider');
+      const sharpenValue = document.getElementById('sharpenValue');
+      const toggleCrispLineArt = document.getElementById('toggleCrispLineArt');
+
+      const toggleCutLine = document.getElementById('toggleCutLine');
+      const cutLineOptions = document.getElementById('cutLineOptions');
+      const markLengthRow = document.getElementById('markLengthRow');
+      const toggleMarginGuide = document.getElementById('toggleMarginGuide');
+      const marginGuideOverlay = document.getElementById('marginGuideOverlay');
+
+      const btnDownloadPdf = document.getElementById('btnDownloadPdf');
+      const btnDownloadPng = document.getElementById('btnDownloadPng');
+      const pngBtnLabel = document.getElementById('pngBtnLabel');
+      const exportMetaLabel = document.getElementById('exportMetaLabel');
+      const btnSuggestedDpi = document.getElementById('btnSuggestedDpi');
+      const dpiDetailLeft = document.getElementById('dpiDetailLeft');
+      const dpiDetailRight = document.getElementById('dpiDetailRight');
+      const nativeInfoNote = document.getElementById('nativeInfoNote');
+      const upscaleNote = document.getElementById('upscaleNote');
+      const highDpiNote = document.getElementById('highDpiNote');
+      const btnPrint = document.getElementById('btnPrint');
+      const toast = document.getElementById('toast');
+
+      // Toast Notification Helper (supports optional clickable action button)
+      let toastTimer = null;
+      function showToast(message, actionLabel = null, actionCb = null, duration = 2600) {
+        if (!toast) return;
+        toast.innerHTML = '';
+
+        const span = document.createElement('span');
+        span.textContent = message;
+        toast.appendChild(span);
+
+        if (actionLabel && typeof actionCb === 'function') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = actionLabel;
+          btn.className = 'px-2.5 py-1 rounded-lg bg-blue-500 hover:bg-blue-400 text-white text-xs font-semibold shrink-0 transition';
+          btn.addEventListener('click', () => {
+            actionCb();
+            hideToast();
+          });
+          toast.appendChild(btn);
+          toast.classList.remove('pointer-events-none');
+        } else {
+          toast.classList.add('pointer-events-none');
+        }
+
+        toast.classList.remove('opacity-0', 'translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(hideToast, duration);
+      }
+
+      function hideToast() {
+        if (!toast) return;
+        toast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }
+
+      // Calculate effective DPI of an uploaded image on its A5 slot (148.5 x 210 mm)
+      function getSlotEffectiveDpi(slot) {
+        if (!slot || !slot.img) return null;
+        const imgW = slot.img.naturalWidth || slot.img.width;
+        const imgH = slot.img.naturalHeight || slot.img.height;
+        if (!imgW || !imgH) return null;
+
+        const isRotated90 = slot.rotation % 180 !== 0;
+        const effW = isRotated90 ? imgH : imgW;
+        const effH = isRotated90 ? imgW : imgH;
+
+        const a5WidthIn = A5_WIDTH_MM / MM_PER_INCH;
+        const a5HeightIn = A4_HEIGHT_MM / MM_PER_INCH;
+
+        const baseScaleIn = slot.fitMode === 'cover'
+          ? Math.max(a5WidthIn / effW, a5HeightIn / effH)
+          : Math.min(a5WidthIn / effW, a5HeightIn / effH);
+
+        const finalScaleInPerPx = baseScaleIn * (slot.scale / 100);
+        if (finalScaleInPerPx <= 0) return null;
+
+        return Math.round(1 / finalScaleInPerPx);
+      }
+
+      // Effective single DPI used for PNG & Direct Print (Highest original DPI when in Native mode)
+      function getEffectiveSingleDpi() {
+        if (state.exportDpi !== 'native') {
+          return state.exportDpi;
+        }
+        const leftDpi = getSlotEffectiveDpi(state.slots.left);
+        const rightDpi = getSlotEffectiveDpi(state.slots.right);
+        const maxDpi = Math.max(leftDpi || 0, rightDpi || 0);
+        if (!maxDpi) return 300;
+        return Math.min(1200, Math.max(150, maxDpi));
+      }
+
+      // Build & cache enhanced image (Sharpen + Crisp Line-Art B&W) for a slot
+      function getProcessedSource(slot) {
+        if (!slot.img) return null;
+        if (slot.sharpen === 0 && !slot.crispLineArt) {
+          return slot.img;
+        }
+
+        const key = `${slot.sharpen}|${slot.crispLineArt ? 1 : 0}`;
+        if (slot.processedCanvas && slot.processedKey === key) {
+          return slot.processedCanvas;
+        }
+
+        const w = slot.img.naturalWidth || slot.img.width;
+        const h = slot.img.naturalHeight || slot.img.height;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(slot.img, 0, 0, w, h);
+
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const src = imgData.data;
+
+        // 1. Fast 3x3 Unsharp Mask (Sharpen Edges)
+        if (slot.sharpen > 0) {
+          const amount = (slot.sharpen / 100) * 0.65;
+          const center = 1 + 4 * amount;
+          const copy = new Uint8ClampedArray(src);
+
+          for (let y = 1; y < h - 1; y++) {
+            const row = y * w;
+            for (let x = 1; x < w - 1; x++) {
+              const i = (row + x) * 4;
+              const up = i - w * 4;
+              const down = i + w * 4;
+              const left = i - 4;
+              const right = i + 4;
+
+              for (let c = 0; c < 3; c++) {
+                const val =
+                  copy[i + c] * center -
+                  (copy[up + c] + copy[down + c] + copy[left + c] + copy[right + c]) * amount;
+                src[i + c] = val < 0 ? 0 : val > 255 ? 255 : val;
+              }
+            }
+          }
+        }
+
+        // 2. Crisp Line-Art (B&W): pure white background & bold dark lines with smooth anti-aliasing
+        if (slot.crispLineArt) {
+          for (let i = 0; i < src.length; i += 4) {
+            const lum = 0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2];
+            let v;
+            if (lum >= 215) {
+              v = 255;
+            } else if (lum <= 115) {
+              v = 0;
+            } else {
+              v = Math.round(((lum - 115) / 100) * 255);
+            }
+            src[i] = v;
+            src[i + 1] = v;
+            src[i + 2] = v;
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+        slot.processedCanvas = canvas;
+        slot.processedKey = key;
+        return canvas;
+      }
+
+      // Core Rendering Function (used for both live preview & high-res export)
+      function renderA4Sheet(ctx, widthPx, heightPx, includeCutLine = true) {
+        const pxPerMm = widthPx / A4_WIDTH_MM;
+        const halfWidthPx = widthPx / 2;
+
+        // Pure White A4 Background
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, widthPx, heightPx);
+
+        // Draw Left A5 (0 to 148.5mm) and Right A5 (148.5mm to 297mm)
+        drawSlot(ctx, state.slots.left, 0, 0, halfWidthPx, heightPx, pxPerMm);
+        drawSlot(ctx, state.slots.right, halfWidthPx, 0, halfWidthPx, heightPx, pxPerMm);
+
+        // Draw Center Cutting Line at exact 148.5mm (widthPx / 2)
+        if (includeCutLine && state.cutLine.enabled) {
+          ctx.save();
+          const lineWidthPx = Math.max(1, state.cutLine.thicknessMm * pxPerMm);
+          ctx.strokeStyle = state.cutLine.color;
+          ctx.lineWidth = lineWidthPx;
+          ctx.lineCap = 'butt';
+
+          const centerX = widthPx / 2;
+
+          if (state.cutLine.style === 'solid') {
+            ctx.beginPath();
+            ctx.moveTo(centerX, 0);
+            ctx.lineTo(centerX, heightPx);
+            ctx.stroke();
+          } else if (state.cutLine.style === 'dashed') {
+            const dashPx = 3 * pxPerMm;
+            const gapPx = 2.5 * pxPerMm;
+            ctx.setLineDash([dashPx, gapPx]);
+            ctx.beginPath();
+            ctx.moveTo(centerX, 0);
+            ctx.lineTo(centerX, heightPx);
+            ctx.stroke();
+          } else if (state.cutLine.style === 'marks') {
+            // 3 Marks: Top edge, exact middle (105mm), and Bottom edge
+            const markLenPx = state.cutLine.markLengthMm * pxPerMm;
+            const midY = heightPx / 2;
+            ctx.beginPath();
+            ctx.moveTo(centerX, 0);
+            ctx.lineTo(centerX, markLenPx);
+            ctx.moveTo(centerX, midY - markLenPx / 2);
+            ctx.lineTo(centerX, midY + markLenPx / 2);
+            ctx.moveTo(centerX, heightPx - markLenPx);
+            ctx.lineTo(centerX, heightPx);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        }
+      }
+
+      function drawSlot(ctx, slot, slotX, slotY, slotW, slotH, pxPerMm) {
+        if (!slot.img) return;
+
+        ctx.save();
+        // Clip strictly to this A5 half so images never bleed into the other half
+        ctx.beginPath();
+        ctx.rect(slotX, slotY, slotW, slotH);
+        ctx.clip();
+
+        const imgW = slot.img.naturalWidth || slot.img.width;
+        const imgH = slot.img.naturalHeight || slot.img.height;
+        const isRotated90 = slot.rotation % 180 !== 0;
+        const effW = isRotated90 ? imgH : imgW;
+        const effH = isRotated90 ? imgW : imgH;
+
+        const baseScale = slot.fitMode === 'cover'
+          ? Math.max(slotW / effW, slotH / effH)
+          : Math.min(slotW / effW, slotH / effH);
+
+        const finalScale = baseScale * (slot.scale / 100);
+        const drawW = imgW * finalScale;
+        const drawH = imgH * finalScale;
+
+        const centerX = slotX + slotW / 2 + slot.xMm * pxPerMm;
+        const centerY = slotY + slotH / 2 + slot.yMm * pxPerMm;
+
+        const sourceImg = getProcessedSource(slot);
+        ctx.translate(centerX, centerY);
+        ctx.rotate((slot.rotation * Math.PI) / 180);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(sourceImg, -drawW / 2, -drawH / 2, drawW, drawH);
+
+        ctx.restore();
+      }
+
+      // Render Live Preview Canvas
+      function renderPreview() {
+        const rect = a4SheetWrapper.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const targetW = Math.round(rect.width * dpr);
+        const targetH = Math.round(rect.height * dpr);
+
+        if (previewCanvas.width !== targetW || previewCanvas.height !== targetH) {
+          previewCanvas.width = targetW;
+          previewCanvas.height = targetH;
+        }
+
+        const ctx = previewCanvas.getContext('2d');
+        renderA4Sheet(ctx, targetW, targetH);
+      }
+
+      // Sync UI Controls with Current State
+      function syncUI() {
+        const isLeft = state.activeSlot === 'left';
+        const active = state.slots[state.activeSlot];
+
+        // Active Badge & Card Highlights
+        activeSlotBadge.textContent = isLeft ? 'Active: Left A5' : 'Active: Right A5';
+        cardLeft.className = isLeft
+          ? 'p-2.5 rounded-xl border-2 border-blue-500 bg-blue-50/40 cursor-pointer transition'
+          : 'p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50/50 cursor-pointer transition hover:border-slate-300';
+        cardRight.className = !isLeft
+          ? 'p-2.5 rounded-xl border-2 border-blue-500 bg-blue-50/40 cursor-pointer transition'
+          : 'p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50/50 cursor-pointer transition hover:border-slate-300';
+
+        // Canvas Selection Rings
+        ringLeft.className = isLeft
+          ? 'pointer-events-none absolute inset-0 border-2 border-blue-500 bg-blue-500/[0.02]'
+          : 'pointer-events-none absolute inset-0 border-2 border-transparent';
+        ringRight.className = !isLeft
+          ? 'pointer-events-none absolute inset-0 border-2 border-blue-500 bg-blue-500/[0.02]'
+          : 'pointer-events-none absolute inset-0 border-2 border-transparent';
+
+        // File Names & Empty Prompts
+        leftFileName.textContent = state.slots.left.img ? state.slots.left.fileName : 'No image';
+        rightFileName.textContent = state.slots.right.img ? state.slots.right.fileName : 'No image';
+        emptyLeft.classList.toggle('hidden', !!state.slots.left.img);
+        emptyRight.classList.toggle('hidden', !!state.slots.right.img);
+
+        // Fit Mode Buttons
+        if (active.fitMode === 'cover') {
+          btnFitCover.className = 'py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition';
+          btnFitContain.className = 'py-1.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+        } else {
+          btnFitContain.className = 'py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition';
+          btnFitCover.className = 'py-1.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+        }
+
+        // Scale & Offsets
+        scaleSlider.value = active.scale;
+        scaleValue.textContent = `${active.scale}%`;
+        inputX.value = Number(active.xMm.toFixed(1));
+        inputY.value = Number(active.yMm.toFixed(1));
+
+        // Enhancement Controls (Active Slot)
+        sharpenSlider.value = active.sharpen;
+        sharpenValue.textContent = `${active.sharpen}%`;
+        toggleCrispLineArt.checked = active.crispLineArt;
+
+        // Cut Line Controls
+        cutLineOptions.classList.toggle('opacity-40', !state.cutLine.enabled);
+        cutLineOptions.classList.toggle('pointer-events-none', !state.cutLine.enabled);
+
+        document.querySelectorAll('.cut-thick-btn').forEach((btn) => {
+          const val = parseFloat(btn.dataset.thickness);
+          const selected = Math.abs(val - state.cutLine.thicknessMm) < 0.01;
+          btn.className = selected
+            ? 'cut-thick-btn px-2.5 py-1 text-xs rounded-md border border-blue-500 bg-blue-50 text-blue-700 font-semibold'
+            : 'cut-thick-btn px-2.5 py-1 text-xs rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100';
+        });
+
+        document.querySelectorAll('.cut-style-btn').forEach((btn) => {
+          const selected = btn.dataset.style === state.cutLine.style;
+          btn.className = selected
+            ? 'cut-style-btn px-2.5 py-1 text-xs rounded-md border border-blue-500 bg-blue-50 text-blue-700 font-semibold'
+            : 'cut-style-btn px-2.5 py-1 text-xs rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100';
+        });
+
+        // Show Mark Length row only when 3 Marks is active
+        if (state.cutLine.style === 'marks') {
+          markLengthRow.classList.remove('hidden');
+          markLengthRow.classList.add('flex');
+        } else {
+          markLengthRow.classList.add('hidden');
+          markLengthRow.classList.remove('flex');
+        }
+
+        document.querySelectorAll('.cut-marklen-btn').forEach((btn) => {
+          const val = parseFloat(btn.dataset.marklen);
+          const selected = Math.abs(val - state.cutLine.markLengthMm) < 0.01;
+          btn.className = selected
+            ? 'cut-marklen-btn px-2.5 py-1 text-xs rounded-md border border-blue-500 bg-blue-50 text-blue-700 font-semibold'
+            : 'cut-marklen-btn px-2.5 py-1 text-xs rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100';
+        });
+
+        document.querySelectorAll('.cut-color-btn').forEach((btn) => {
+          const selected = btn.dataset.color.toLowerCase() === state.cutLine.color.toLowerCase();
+          const colorTextClass = btn.dataset.color === '#06b6d4'
+            ? 'text-cyan-600'
+            : btn.dataset.color === '#000000'
+              ? 'text-slate-900'
+              : 'text-slate-600';
+          btn.className = selected
+            ? 'cut-color-btn px-2 py-1 text-[11px] rounded-md border border-blue-500 bg-blue-50 text-blue-700 font-semibold'
+            : `cut-color-btn px-2 py-1 text-[11px] rounded-md border border-slate-200 bg-slate-50 ${colorTextClass} hover:bg-slate-100`;
+        });
+
+        // Margin Guide
+        marginGuideOverlay.classList.toggle('hidden', !state.showMarginGuide);
+
+        // Update Detected DPI, Suggestion & Export Labels
+        const leftDpi = getSlotEffectiveDpi(state.slots.left);
+        const rightDpi = getSlotEffectiveDpi(state.slots.right);
+        const maxOriginalDpi = Math.max(leftDpi || 0, rightDpi || 0);
+        const effectiveSingleDpi = getEffectiveSingleDpi();
+
+        // Update Left & Right Slot Card Metadata (Original Resolution + Calculated A5 DPI)
+        if (state.slots.left.img && leftDpi) {
+          const lw = state.slots.left.img.naturalWidth || state.slots.left.img.width;
+          const lh = state.slots.left.img.naturalHeight || state.slots.left.img.height;
+          leftImgMeta.textContent = `${lw}×${lh}px • ${leftDpi} DPI`;
+          leftImgMeta.className = 'text-[10px] font-mono font-semibold text-blue-700 truncate mb-2';
+          dpiDetailLeft.textContent = `${lw}×${lh} px → ${leftDpi} DPI`;
+        } else {
+          leftImgMeta.textContent = '—';
+          leftImgMeta.className = 'text-[10px] font-mono text-slate-400 truncate mb-2';
+          dpiDetailLeft.textContent = 'No image';
+        }
+
+        if (state.slots.right.img && rightDpi) {
+          const rw = state.slots.right.img.naturalWidth || state.slots.right.img.width;
+          const rh = state.slots.right.img.naturalHeight || state.slots.right.img.height;
+          rightImgMeta.textContent = `${rw}×${rh}px • ${rightDpi} DPI`;
+          rightImgMeta.className = 'text-[10px] font-mono font-semibold text-blue-700 truncate mb-2';
+          dpiDetailRight.textContent = `${rw}×${rh} px → ${rightDpi} DPI`;
+        } else {
+          rightImgMeta.textContent = '—';
+          rightImgMeta.className = 'text-[10px] font-mono text-slate-400 truncate mb-2';
+          dpiDetailRight.textContent = 'No image';
+        }
+
+        btnSuggestedDpi.textContent = maxOriginalDpi
+          ? `Best: Native (${maxOriginalDpi} DPI)`
+          : 'Best: Native DPI';
+
+        // Show Native info note vs Upscale warning
+        nativeInfoNote.classList.toggle('hidden', state.exportDpi !== 'native');
+        if (state.exportDpi !== 'native' && maxOriginalDpi > 0 && state.exportDpi > maxOriginalDpi + 30) {
+          upscaleNote.textContent = `Note: Your highest image is ~${maxOriginalDpi} DPI on A5. Selecting ${state.exportDpi} DPI won't add extra detail—use "Native" or "Sharpen Edges" instead.`;
+          upscaleNote.classList.remove('hidden');
+        } else {
+          upscaleNote.classList.add('hidden');
+        }
+
+        document.querySelectorAll('.dpi-btn').forEach((btn) => {
+          const rawVal = btn.dataset.dpi;
+          const isNativeBtn = rawVal === 'native';
+          const isSelected = isNativeBtn
+            ? state.exportDpi === 'native'
+            : parseInt(rawVal, 10) === state.exportDpi;
+
+          btn.textContent = isNativeBtn ? 'Native ★' : rawVal;
+          btn.className = isSelected
+            ? 'dpi-btn py-1.5 px-1 text-[11px] rounded-lg border border-blue-500 bg-blue-50 text-blue-700 font-semibold transition'
+            : 'dpi-btn py-1.5 px-1 text-[11px] rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition';
+        });
+
+        const dims = getExportDimensions(effectiveSingleDpi);
+        if (state.exportDpi === 'native') {
+          pngBtnLabel.textContent = maxOriginalDpi ? `PNG (${effectiveSingleDpi} DPI)` : 'PNG (Native)';
+          exportMetaLabel.textContent = `PDF: Native (Vector Cut) • PNG: ${effectiveSingleDpi} DPI (${dims.widthPx} × ${dims.heightPx} px)`;
+        } else {
+          pngBtnLabel.textContent = `PNG (${state.exportDpi} DPI)`;
+          exportMetaLabel.textContent = `Export: ${state.exportDpi} DPI (${dims.widthPx} × ${dims.heightPx} px) • Vector Cut PDF`;
+        }
+        highDpiNote.classList.toggle('hidden', effectiveSingleDpi < 900);
+
+        renderPreview();
+      }
+
+      // Load Image into Slot
+      function loadImageFile(file, slotKey) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Please select a valid image file.');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            state.slots[slotKey] = {
+              img,
+              fileName: file.name,
+              fitMode: 'cover',
+              scale: 100,
+              xMm: 0,
+              yMm: 0,
+              rotation: 0,
+              sharpen: 0,
+              crispLineArt: false,
+              processedCanvas: null,
+              processedKey: ''
+            };
+            state.activeSlot = slotKey;
+            if (!state.userLockedDpi) {
+              state.exportDpi = 'native';
+            }
+            syncUI();
+            const slotDpi = getSlotEffectiveDpi(state.slots[slotKey]);
+            showToast(`Loaded into ${slotKey === 'left' ? 'Left' : 'Right'} A5 (~${slotDpi} DPI)`);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // Nudge Active Slot by Millimeters
+      function nudgeActive(dxMm, dyMm) {
+        const slot = state.slots[state.activeSlot];
+        if (!slot.img) return;
+        slot.xMm = Math.round((slot.xMm + dxMm) * 10) / 10;
+        slot.yMm = Math.round((slot.yMm + dyMm) * 10) / 10;
+        syncUI();
+      }
+
+      // Generate High-Resolution Export Canvas at Selected DPI
+      function createExportCanvas(dpi = getEffectiveSingleDpi(), includeCutLine = true) {
+        const { widthPx, heightPx } = getExportDimensions(dpi);
+        const offscreen = document.createElement('canvas');
+        offscreen.width = widthPx;
+        offscreen.height = heightPx;
+        const ctx = offscreen.getContext('2d');
+        if (!ctx) {
+          throw new Error('Browser canvas memory limit exceeded at this DPI.');
+        }
+        renderA4Sheet(ctx, widthPx, heightPx, includeCutLine);
+        return offscreen;
+      }
+
+      // Render a single A5 half at its own exact DPI (for Native PDF export)
+      function createSingleSlotCanvas(slot, dpi) {
+        const clampedDpi = Math.min(1200, Math.max(72, dpi));
+        const widthPx = Math.round((A5_WIDTH_MM / MM_PER_INCH) * clampedDpi);
+        const heightPx = Math.round((A4_HEIGHT_MM / MM_PER_INCH) * clampedDpi);
+        const pxPerMm = widthPx / A5_WIDTH_MM;
+
+        const offscreen = document.createElement('canvas');
+        offscreen.width = widthPx;
+        offscreen.height = heightPx;
+        const ctx = offscreen.getContext('2d');
+        if (!ctx) {
+          throw new Error('Browser canvas memory limit exceeded at this DPI.');
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, widthPx, heightPx);
+        drawSlot(ctx, slot, 0, 0, widthPx, heightPx, pxPerMm);
+        return offscreen;
+      }
+
+      // Convert hex color (#475569) to RGB array for jsPDF vector drawing
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean, 16);
+        return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+      }
+
+      // Draw razor-sharp Vector Center Cut Line directly in jsPDF (mm units)
+      function drawPdfVectorCutLine(pdf) {
+        if (!state.cutLine.enabled) return;
+
+        const [r, g, b] = hexToRgb(state.cutLine.color);
+        pdf.setDrawColor(r, g, b);
+        pdf.setLineWidth(state.cutLine.thicknessMm);
+        pdf.setLineCap('butt');
+
+        const cx = A5_WIDTH_MM; // 148.5 mm
+
+        if (state.cutLine.style === 'solid') {
+          if (typeof pdf.setLineDashPattern === 'function') {
+            pdf.setLineDashPattern([], 0);
+          }
+          pdf.line(cx, 0, cx, A4_HEIGHT_MM);
+        } else if (state.cutLine.style === 'dashed') {
+          if (typeof pdf.setLineDashPattern === 'function') {
+            pdf.setLineDashPattern([3, 2.5], 0);
+          }
+          pdf.line(cx, 0, cx, A4_HEIGHT_MM);
+        } else if (state.cutLine.style === 'marks') {
+          if (typeof pdf.setLineDashPattern === 'function') {
+            pdf.setLineDashPattern([], 0);
+          }
+          const len = state.cutLine.markLengthMm;
+          const midY = A4_HEIGHT_MM / 2;
+          pdf.line(cx, 0, cx, len);
+          pdf.line(cx, midY - len / 2, cx, midY + len / 2);
+          pdf.line(cx, A4_HEIGHT_MM - len, cx, A4_HEIGHT_MM);
+        }
+      }
+
+      // Build jsPDF instance (Native mode embeds each A5 at its own DPI; always uses Vector Cut Line)
+      function buildA4Pdf(mode = state.exportDpi) {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        if (mode === 'native') {
+          const leftDpi = getSlotEffectiveDpi(state.slots.left);
+          const rightDpi = getSlotEffectiveDpi(state.slots.right);
+
+          if (state.slots.left.img && leftDpi) {
+            const leftCanvas = createSingleSlotCanvas(state.slots.left, leftDpi);
+            const leftData = leftCanvas.toDataURL('image/jpeg', 0.96);
+            pdf.addImage(leftData, 'JPEG', 0, 0, A5_WIDTH_MM, A4_HEIGHT_MM, undefined, 'FAST');
+          }
+
+          if (state.slots.right.img && rightDpi) {
+            const rightCanvas = createSingleSlotCanvas(state.slots.right, rightDpi);
+            const rightData = rightCanvas.toDataURL('image/jpeg', 0.96);
+            pdf.addImage(rightData, 'JPEG', A5_WIDTH_MM, 0, A5_WIDTH_MM, A4_HEIGHT_MM, undefined, 'FAST');
+          }
+        } else {
+          // Fixed DPI mode: render images without cut line, then draw razor-sharp vector cut line on top
+          const exportCanvas = createExportCanvas(mode, false);
+          const imgData = exportCanvas.toDataURL('image/jpeg', 0.96);
+          pdf.addImage(imgData, 'JPEG', 0, 0, A4_WIDTH_MM, A4_HEIGHT_MM, undefined, 'FAST');
+        }
+
+        drawPdfVectorCutLine(pdf);
+        return pdf;
+      }
+
+      // Open Printable PDF in a new tab (reliable fallback for sandboxed iframes)
+      function openPrintablePdf() {
+        try {
+          const pdf = buildA4Pdf(state.exportDpi);
+          const blobUrl = pdf.output('bloburl');
+          window.open(blobUrl, '_blank', 'noopener');
+        } catch (err) {
+          console.error(err);
+          showToast('Could not open PDF at this DPI. Try Native or 300 DPI.');
+        }
+      }
+
+      // --- Event Listeners ---
+
+      // Slot Cards & Upload Buttons
+      cardLeft.addEventListener('click', () => {
+        state.activeSlot = 'left';
+        syncUI();
+      });
+      cardRight.addEventListener('click', () => {
+        state.activeSlot = 'right';
+        syncUI();
+      });
+
+      btnUploadLeft.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.activeSlot = 'left';
+        syncUI();
+        fileInputLeft.click();
+      });
+      btnUploadRight.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.activeSlot = 'right';
+        syncUI();
+        fileInputRight.click();
+      });
+
+      fileInputLeft.addEventListener('change', (e) => {
+        if (e.target.files[0]) loadImageFile(e.target.files[0], 'left');
+        e.target.value = '';
+      });
+      fileInputRight.addEventListener('change', (e) => {
+        if (e.target.files[0]) loadImageFile(e.target.files[0], 'right');
+        e.target.value = '';
+      });
+
+      // Quick Actions: Swap, Duplicate L->R, Remove
+      btnSwap.addEventListener('click', () => {
+        const temp = state.slots.left;
+        state.slots.left = state.slots.right;
+        state.slots.right = temp;
+        syncUI();
+        showToast('Swapped Left and Right A5 images');
+      });
+
+      btnDuplicate.addEventListener('click', () => {
+        if (!state.slots.left.img) {
+          showToast('Upload an image in Left A5 first');
+          return;
+        }
+        state.slots.right = {
+          ...state.slots.left,
+          processedCanvas: null,
+          processedKey: ''
+        };
+        syncUI();
+        showToast('Copied Left A5 to Right A5');
+      });
+
+      btnRemove.addEventListener('click', () => {
+        if (!state.slots[state.activeSlot].img) return;
+        state.slots[state.activeSlot] = createEmptySlot();
+        if (!state.userLockedDpi) {
+          state.exportDpi = 'native';
+        }
+        syncUI();
+        showToast(`Removed ${state.activeSlot === 'left' ? 'Left' : 'Right'} A5 image`);
+      });
+
+      // Fit Mode & Transform Controls
+      btnFitCover.addEventListener('click', () => {
+        state.slots[state.activeSlot].fitMode = 'cover';
+        syncUI();
+      });
+      btnFitContain.addEventListener('click', () => {
+        state.slots[state.activeSlot].fitMode = 'contain';
+        syncUI();
+      });
+
+      btnRotate.addEventListener('click', () => {
+        const slot = state.slots[state.activeSlot];
+        if (!slot.img) return;
+        slot.rotation = (slot.rotation + 90) % 360;
+        syncUI();
+      });
+
+      scaleSlider.addEventListener('input', (e) => {
+        state.slots[state.activeSlot].scale = parseInt(e.target.value, 10);
+        syncUI();
+      });
+
+      // Directional Pad & Numeric Offsets
+      padUp.addEventListener('click', () => nudgeActive(0, -state.stepMm));
+      padDown.addEventListener('click', () => nudgeActive(0, state.stepMm));
+      padLeft.addEventListener('click', () => nudgeActive(-state.stepMm, 0));
+      padRight.addEventListener('click', () => nudgeActive(state.stepMm, 0));
+      padCenter.addEventListener('click', () => {
+        const slot = state.slots[state.activeSlot];
+        slot.xMm = 0;
+        slot.yMm = 0;
+        slot.scale = 100;
+        syncUI();
+        showToast('Reset position & zoom');
+      });
+
+      inputX.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val)) {
+          state.slots[state.activeSlot].xMm = val;
+          renderPreview();
+        }
+      });
+      inputY.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val)) {
+          state.slots[state.activeSlot].yMm = val;
+          renderPreview();
+        }
+      });
+
+      stepSelect.addEventListener('change', (e) => {
+        state.stepMm = parseFloat(e.target.value);
+      });
+
+      // Image Enhancement Controls (Sharpen + Crisp Line-Art)
+      let sharpenDebounce = null;
+      sharpenSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        sharpenValue.textContent = `${val}%`;
+        state.slots[state.activeSlot].sharpen = val;
+        if (sharpenDebounce) clearTimeout(sharpenDebounce);
+        sharpenDebounce = setTimeout(() => {
+          renderPreview();
+        }, 60);
+      });
+
+      toggleCrispLineArt.addEventListener('change', (e) => {
+        state.slots[state.activeSlot].crispLineArt = e.target.checked;
+        renderPreview();
+        showToast(e.target.checked ? 'Crisp Line-Art (B&W) enabled' : 'Crisp Line-Art disabled');
+      });
+
+      // Keyboard Arrow Keys Nudging
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+        const step = e.shiftKey ? 2 : state.stepMm;
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          nudgeActive(0, -step);
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          nudgeActive(0, step);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          nudgeActive(-step, 0);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          nudgeActive(step, 0);
+        }
+      });
+
+      // Interactive Pointer Drag & Drop on Left / Right A5 Canvas Zones
+      function setupZoneInteraction(zoneEl, slotKey, fileInputEl) {
+        let isDragging = false;
+        let startX = 0;
+        let startY = 0;
+        let origXMm = 0;
+        let origYMm = 0;
+
+        zoneEl.addEventListener('pointerdown', (e) => {
+          state.activeSlot = slotKey;
+          syncUI();
+
+          const slot = state.slots[slotKey];
+          if (!slot.img) {
+            fileInputEl.click();
+            return;
+          }
+
+          isDragging = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          origXMm = slot.xMm;
+          origYMm = slot.yMm;
+          zoneEl.setPointerCapture(e.pointerId);
+        });
+
+        zoneEl.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dxPx = e.clientX - startX;
+          const dyPx = e.clientY - startY;
+
+          const sheetRect = a4SheetWrapper.getBoundingClientRect();
+          if (!sheetRect.width) return;
+
+          const mmPerPx = A4_WIDTH_MM / sheetRect.width;
+          const slot = state.slots[slotKey];
+          slot.xMm = Math.round((origXMm + dxPx * mmPerPx) * 10) / 10;
+          slot.yMm = Math.round((origYMm + dyPx * mmPerPx) * 10) / 10;
+          syncUI();
+        });
+
+        zoneEl.addEventListener('pointerup', (e) => {
+          if (!isDragging) return;
+          isDragging = false;
+          try {
+            zoneEl.releasePointerCapture(e.pointerId);
+          } catch (_) {}
+        });
+
+        zoneEl.addEventListener('pointercancel', () => {
+          isDragging = false;
+        });
+
+        // Drag & Drop File Upload
+        zoneEl.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          zoneEl.classList.add('bg-blue-500/10');
+        });
+        zoneEl.addEventListener('dragleave', () => {
+          zoneEl.classList.remove('bg-blue-500/10');
+        });
+        zoneEl.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zoneEl.classList.remove('bg-blue-500/10');
+          const file = e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) loadImageFile(file, slotKey);
+        });
+      }
+
+      setupZoneInteraction(zoneLeft, 'left', fileInputLeft);
+      setupZoneInteraction(zoneRight, 'right', fileInputRight);
+
+      // Cut Line Controls
+      toggleCutLine.addEventListener('change', (e) => {
+        state.cutLine.enabled = e.target.checked;
+        syncUI();
+      });
+
+      document.querySelectorAll('.cut-thick-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.cutLine.thicknessMm = parseFloat(btn.dataset.thickness);
+          syncUI();
+        });
+      });
+
+      document.querySelectorAll('.cut-style-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.cutLine.style = btn.dataset.style;
+          syncUI();
+        });
+      });
+
+      document.querySelectorAll('.cut-marklen-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.cutLine.markLengthMm = parseFloat(btn.dataset.marklen);
+          syncUI();
+        });
+      });
+
+      document.querySelectorAll('.cut-color-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.cutLine.color = btn.dataset.color;
+          syncUI();
+        });
+      });
+
+      // 3mm Printer Margin Guide Toggle
+      toggleMarginGuide.addEventListener('change', (e) => {
+        state.showMarginGuide = e.target.checked;
+        syncUI();
+      });
+
+      // DPI Selector Buttons
+      document.querySelectorAll('.dpi-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rawVal = btn.dataset.dpi;
+          state.exportDpi = rawVal === 'native' ? 'native' : parseInt(rawVal, 10);
+          state.userLockedDpi = true;
+          syncUI();
+          showToast(
+            state.exportDpi === 'native'
+              ? 'Export set to Native DPI (Vector Cut PDF)'
+              : `Export resolution set to ${state.exportDpi} DPI`
+          );
+        });
+      });
+
+      // Apply Suggested DPI Button
+      btnSuggestedDpi.addEventListener('click', () => {
+        state.userLockedDpi = false;
+        state.exportDpi = 'native';
+        syncUI();
+        showToast('Applied Native DPI (best quality, zero bloat)');
+      });
+
+      // Export: Download Exact A4 Landscape PDF (Native or Selected DPI + Vector Cut Line)
+      btnDownloadPdf.addEventListener('click', () => {
+        const mode = state.exportDpi;
+        const label = mode === 'native' ? 'Native' : `${mode}DPI`;
+        if (mode === 'native' || mode >= 600) {
+          showToast(`Rendering ${label} PDF with Vector Cut Line...`);
+        }
+        setTimeout(() => {
+          try {
+            const pdf = buildA4Pdf(mode);
+            pdf.save(`A4_Dual_A5_${label}.pdf`);
+            showToast(`Downloaded A4_Dual_A5_${label}.pdf`);
+          } catch (err) {
+            console.error(err);
+            showToast(`Memory limit at ${label}. Try 300 or 600 DPI.`);
+          }
+        }, 40);
+      });
+
+      // Export: Download PNG at Selected / Highest Native DPI
+      btnDownloadPng.addEventListener('click', () => {
+        const dpi = getEffectiveSingleDpi();
+        if (dpi >= 600) {
+          showToast(`Rendering ${dpi} DPI PNG...`);
+        }
+        setTimeout(() => {
+          try {
+            const exportCanvas = createExportCanvas(dpi, true);
+            const link = document.createElement('a');
+            link.download = `A4_Dual_A5_${dpi}DPI.png`;
+            link.href = exportCanvas.toDataURL('image/png');
+            link.click();
+            showToast(`Downloaded ${dpi} DPI PNG`);
+          } catch (err) {
+            console.error(err);
+            showToast(`Memory limit at ${dpi} DPI. Try 300 or 600 DPI.`);
+          }
+        }, 40);
+      });
+
+      // Print Directly at Selected / Highest Native DPI with decode() wait & Printable PDF fallback
+      btnPrint.addEventListener('click', async () => {
+        const dpi = getEffectiveSingleDpi();
+        try {
+          const exportCanvas = createExportCanvas(dpi, true);
+          const dataUrl = exportCanvas.toDataURL('image/png');
+          printOnlyImg.src = dataUrl;
+          if (typeof printOnlyImg.decode === 'function') {
+            await printOnlyImg.decode();
+          }
+          window.print();
+          showToast(
+            'Print dialog opened? If blocked by preview, open Printable PDF:',
+            'Open Printable PDF',
+            openPrintablePdf,
+            6000
+          );
+        } catch (err) {
+          console.error(err);
+          showToast(
+            'Direct print failed. Use Printable PDF instead:',
+            'Open Printable PDF',
+            openPrintablePdf,
+            6000
+          );
+        }
+      });
+
+      // Responsive Canvas Resize
+      const resizeObserver = new ResizeObserver(() => renderPreview());
+      resizeObserver.observe(a4SheetWrapper);
+
+      // Initialize Lucide Icons & Initial Render
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+      syncUI();
+    })();
+  </script>
+</body>
+</html>
